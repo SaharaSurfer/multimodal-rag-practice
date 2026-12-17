@@ -1,7 +1,7 @@
-"""Общий формат данных и проверка выдачи. Достаточно стандартной библиотеки."""
-
 import json
 from pathlib import Path
+
+from .paths import DATA_DIR
 
 
 def read_jsonl(path):
@@ -11,7 +11,7 @@ def read_jsonl(path):
                 row = json.loads(line)
             except ValueError as exc:
                 raise ValueError(f"{path}:{i}: некорректный JSON") from exc
-            if type(row) != dict:
+            if type(row) is not dict:
                 raise ValueError(f"{path}:{i}: ожидается объект")
             yield row
 
@@ -24,12 +24,14 @@ def write_jsonl(path, rows):
             print(json.dumps(row, ensure_ascii=False), file=file)
 
 
-def page_catalog(path="data/pages.jsonl"):
+def page_catalog(path=DATA_DIR / "pages.jsonl"):
     catalog = {}
     for page in read_jsonl(path):
         pages = catalog.setdefault(page["doc_id"], set())
         if page["page_id"] in pages:
-            raise ValueError(f"Дубликат страницы {page['doc_id']}/{page['page_id']}")
+            raise ValueError(
+                f"Дубликат страницы {page['doc_id']}/{page['page_id']}"
+            )
         pages.add(page["page_id"])
     return catalog
 
@@ -54,7 +56,9 @@ def validate(questions, predictions, catalog):
             or len(set(ids)) != k
             or not set(ids) <= allowed
         ):
-            raise ValueError(f"{key}: нужно {k} разных целых page_id из {expected[key]}")
+            raise ValueError(
+                f"{key}: нужно {k} разных целых page_id из {expected[key]}"
+            )
         result[key] = ids
     if missing := expected.keys() - result.keys():
         raise ValueError(f"Нет предсказаний для {sorted(missing)}")

@@ -1,19 +1,20 @@
-"""Метрики dev, локальная проверка формата test и закрытая оценка."""
-
 import argparse
 import json
 import math
 from collections import defaultdict
 from fractions import Fraction
 
-from challenge import page_catalog, read_jsonl, validate
+from .challenge import page_catalog, read_jsonl, validate
+from .paths import DATA_DIR
 
 
 def metrics(relevant, ranked):
     gold = set(relevant)
     ranks = [r for r, page in enumerate(ranked[:5], 1) if page in gold]
     dcg = math.fsum(1 / math.log2(r + 1) for r in ranks)
-    ideal = math.fsum(1 / math.log2(r + 1) for r in range(1, min(5, len(gold)) + 1))
+    ideal = math.fsum(
+        1 / math.log2(r + 1) for r in range(1, min(5, len(gold)) + 1)
+    )
     return {
         "recall@5": Fraction(len(ranks), len(gold)),
         "ndcg@5": dcg / ideal,
@@ -57,12 +58,14 @@ def evaluate(questions, predictions, catalog):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("predictions")
-    parser.add_argument("--questions", default="data/dev.jsonl")
-    parser.add_argument("--pages", default="data/pages.jsonl")
+    parser.add_argument("--questions", default=DATA_DIR / "dev.jsonl")
+    parser.add_argument("--pages", default=DATA_DIR / "pages.jsonl")
     args = parser.parse_args()
     try:
         result = evaluate(
-            list(read_jsonl(args.questions)), read_jsonl(args.predictions), page_catalog(args.pages)
+            list(read_jsonl(args.questions)),
+            read_jsonl(args.predictions),
+            page_catalog(args.pages),
         )
     except (ValueError, OSError) as exc:
         parser.error(str(exc))

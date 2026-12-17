@@ -1,5 +1,3 @@
-"""Индексация OCR и поиск внутри документа с помощью BGE."""
-
 import argparse
 import json
 import math
@@ -8,7 +6,8 @@ from pathlib import Path
 
 import numpy as np
 
-from challenge import read_jsonl, write_jsonl
+from .challenge import read_jsonl, write_jsonl
+from .paths import DATA_DIR, RUNS_DIR
 
 MODEL = "BAAI/bge-large-en-v1.5"
 REVISION = "d4aa6901d3a41ba39fb536a557fa166f842b0e09"
@@ -21,15 +20,23 @@ class Encoder:
         from transformers import AutoModel, AutoTokenizer
 
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
-        self.tokenizer = AutoTokenizer.from_pretrained(model_dir or MODEL, revision=REVISION)
-        self.model = AutoModel.from_pretrained(model_dir or MODEL, revision=REVISION)
+        self.tokenizer = AutoTokenizer.from_pretrained(
+            model_dir or MODEL, revision=REVISION
+        )
+        self.model = AutoModel.from_pretrained(
+            model_dir or MODEL, revision=REVISION
+        )
         self.model.eval().to(self.device)
 
     def encode(self, texts):
         import torch
 
         batch = self.tokenizer(
-            texts, padding=True, truncation=True, max_length=512, return_tensors="pt"
+            texts,
+            padding=True,
+            truncation=True,
+            max_length=512,
+            return_tensors="pt",
         ).to(self.device)
         with torch.inference_mode():
             cls = self.model(**batch).last_hidden_state[:, 0]
@@ -45,7 +52,9 @@ class Encoder:
 
 def build_index(encoder, pages, index, batch_size=4):
     if batch_size <= 0 or Path(index).suffix != ".npz":
-        raise ValueError("Нужны положительный batch_size и имя индекса с расширением .npz")
+        raise ValueError(
+            "Нужны положительный batch_size и имя индекса с расширением .npz"
+        )
     start = time.perf_counter()
     rows = list(read_jsonl(pages))
     order = sorted(range(len(rows)), key=lambda i: len(rows[i]["ocr_text"]))
@@ -55,7 +64,8 @@ def build_index(encoder, pages, index, batch_size=4):
         batches.append(encoder.encode([rows[i]["ocr_text"] for i in ids]))
         if pos % (batch_size * 10) == 0:
             print(
-                f"{pos + len(ids)}/{len(rows)} pages, {time.perf_counter() - start:.1f} s",
+                f"{pos + len(ids)}/{len(rows)} pages, "
+                f"{time.perf_counter() - start:.1f} s",
                 flush=True,
             )
     index = Path(index)
@@ -87,7 +97,9 @@ def predict(encoder, index, questions, output):
             raise ValueError(f"Документ отсутствует в индексе: {q['doc_id']}")
         scores = vectors[ids] @ query
         best = ids[np.lexsort((pages[ids], -scores))[:5]]
-        predictions.append({"question_id": q["question_id"], "page_ids": pages[best].tolist()})
+        predictions.append(
+            {"question_id": q["question_id"], "page_ids": pages[best].tolist()}
+        )
         latencies.append(1000 * (time.perf_counter() - start))
     write_jsonl(output, predictions)
     return {
@@ -103,20 +115,22 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=["index", "search"])
     parser.add_argument("--model-dir", type=Path)
-    parser.add_argument("--index", type=Path, default=Path("runs/index.npz"))
+    parser.add_argument("--index", type=Path, default=RUNS_DIR / "index.npz")
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--split", choices=["dev", "test"], default="dev")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     encoder = Encoder(args.model_dir)
     if args.action == "index":
-        stats = build_index(encoder, "data/pages.jsonl", args.index, args.batch_size)
+        stats = build_index(
+            encoder, DATA_DIR / "pages.jsonl", args.index, args.batch_size
+        )
     else:
         stats = predict(
             encoder,
             args.index,
-            f"data/{args.split}.jsonl",
-            args.output or f"runs/{args.split}.jsonl",
+            DATA_DIR / f"{args.split}.jsonl",
+            args.output or RUNS_DIR / f"{args.split}.jsonl",
         )
     print(json.dumps(stats, indent=2))
 

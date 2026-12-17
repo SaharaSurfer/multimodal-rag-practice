@@ -1,0 +1,43 @@
+[project]
+name = "multimodal-rag-practice"
+version = "0.1.0"
+authors = [
+    {name = "SaharaSurfer",email = "topbo3abp@gmail.com"}
+]
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "notebook (>=7.7.0,<8.0.0)",
+    "python-dotenv (>=1.2.4,<2.0.0)",
+    "httpx (>=0.29.0,<0.30.0)",
+    "pillow (>=13.0.0,<14.0.0)",
+    "numpy (>=2.5.5,<3.0.0)",
+    "torch (>=2.15.0,<3.0.0)",
+    "transformers (>=5.27.1,<6.0.0)"
+]
+
+[tool.poetry]
+packages = [{include = "mmrag"}]
+
+[tool.ruff]
+line-length = 80
+target-version = "py312"
+
+[tool.ruff.lint]
+# E: pycodestyle errors
+# F: pyflakes
+# I: isort
+# B: flake8-bugbear
+# UP: pyupgrade
+select = ["E", "F", "I", "B", "UP"]
+ignore = []
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+skip-magic-trailing-comma = false
+line-ending = "auto"
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
