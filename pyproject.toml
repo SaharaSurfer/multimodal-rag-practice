@@ -13,7 +13,8 @@ dependencies = [
     "pillow (>=13.0.0,<14.0.0)",
     "numpy (>=2.5.5,<3.0.0)",
     "torch (>=2.15.0,<3.0.0)",
-    "transformers (>=5.27.1,<6.0.0)"
+    "transformers (>=5.27.1,<6.0.0)",
+    "rank-bm25 (>=0.2.2,<0.3.0)"
 ]
 
 [tool.poetry]

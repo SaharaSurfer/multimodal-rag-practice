@@ -99,19 +99,31 @@ def page_scores(pages, scores, top_k):
     return unique, result
 
 
-def predict(encoder, index, questions, output, top_k):
+def load_index(index):
+    with np.load(index) as f:
+        return f["docs"], f["pages"], f["vectors"]
+
+
+def score_question(encoder, loaded, question, top_k):
+    """Page ids of the question's document (ascending) and their scores."""
     if top_k <= 0:
         raise ValueError("Нужен положительный top_k")
-    with np.load(index) as f:
-        docs, pages, vectors = f["docs"], f["pages"], f["vectors"]
+    docs, pages, vectors = loaded
+    query = encoder.encode([PREFIX + question["question"]])[0]
+    ids = np.flatnonzero(docs == question["doc_id"])
+    if not len(ids):
+        raise ValueError(
+            f"Документ отсутствует в индексе: {question['doc_id']}"
+        )
+    return page_scores(pages[ids], vectors[ids] @ query, top_k)
+
+
+def predict(encoder, index, questions, output, top_k):
+    loaded = load_index(index)
     predictions, latencies = [], []
     for q in read_jsonl(questions):
         start = time.perf_counter()
-        query = encoder.encode([PREFIX + q["question"]])[0]
-        ids = np.flatnonzero(docs == q["doc_id"])
-        if not len(ids):
-            raise ValueError(f"Документ отсутствует в индексе: {q['doc_id']}")
-        page_ids, scores = page_scores(pages[ids], vectors[ids] @ query, top_k)
+        page_ids, scores = score_question(encoder, loaded, q, top_k)
         best = page_ids[np.lexsort((page_ids, -scores))[:5]]
         predictions.append(
             {"question_id": q["question_id"], "page_ids": best.tolist()}
