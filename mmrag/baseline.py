@@ -29,15 +29,21 @@ class Encoder:
         self.model.eval().to(self.device)
 
     def encode(self, texts):
+        return self.embed(
+            self.tokenizer(
+                texts,
+                padding=True,
+                truncation=True,
+                max_length=512,
+                return_tensors="pt",
+            )
+        )
+
+    def embed(self, batch):
+        """L2-normalised CLS vectors for an already tokenised batch."""
         import torch
 
-        batch = self.tokenizer(
-            texts,
-            padding=True,
-            truncation=True,
-            max_length=512,
-            return_tensors="pt",
-        ).to(self.device)
+        batch = batch.to(self.device)
         with torch.inference_mode():
             cls = self.model(**batch).last_hidden_state[:, 0]
             return torch.nn.functional.normalize(cls, dim=1).cpu().numpy()

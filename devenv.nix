@@ -1,4 +1,7 @@
 {pkgs, ...}: {
+  # NixOS exposes the NVIDIA driver (libcuda) here; without it torch falls back to CPU.
+  env.LD_LIBRARY_PATH = "/run/opengl-driver/lib";
+
   languages.python = {
     enable = true;
     package = pkgs.python312;
