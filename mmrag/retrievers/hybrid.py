@@ -1,6 +1,6 @@
 """Hybrid retrieval: chunked dense ranking fused with BM25 by RRF.
 
-The dense side is ``mmrag.chunked`` (its index and top_k aggregation). BM25
+The dense side is ``.chunked`` (its index and top_k aggregation). BM25
 (``rank_bm25.BM25Okapi``, library defaults) is built at search time over the
 OCR text of every page in ``pages.jsonl``, so its IDF statistics are
 corpus-wide, and a question is scored only against its document's pages.
@@ -19,11 +19,11 @@ from pathlib import Path
 
 import numpy as np
 
-from .baseline import Encoder
-from .challenge import read_jsonl, write_jsonl
+from ..baseline import Encoder
+from ..challenge import read_jsonl, write_jsonl
+from ..paths import DATA_DIR, RUNS_DIR
+from ..stopwords import ENGLISH_STOP_WORDS
 from .chunked import load_index, score_question
-from .paths import DATA_DIR, RUNS_DIR
-from .stopwords import ENGLISH_STOP_WORDS
 
 METHODS = ["rrf", "bm25", "dense"]
 

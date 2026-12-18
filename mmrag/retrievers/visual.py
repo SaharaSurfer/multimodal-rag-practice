@@ -22,8 +22,8 @@ from pathlib import Path
 
 import numpy as np
 
-from .challenge import read_jsonl, write_jsonl
-from .paths import DATA_DIR, RUNS_DIR
+from ..challenge import read_jsonl, write_jsonl
+from ..paths import DATA_DIR, RUNS_DIR
 
 MODEL = "ModernVBERT/colmodernvbert-merged"
 REVISION = "a8b921f15ec3c8ba4264d40e1dbd7d77ea1336f0"
