@@ -6,7 +6,6 @@ authors = [
 readme = "README.md"
 requires-python = ">=3.12,<3.14"
 dependencies = [
-    "notebook (>=7.7.0,<8.0.0)",
     "python-dotenv (>=1.2.4,<2.0.0)",
     "httpx (>=0.29.0,<0.30.0)",
     "pillow (>=13.0.0,<14.0.0)",
