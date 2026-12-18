@@ -85,7 +85,7 @@ def dump_scores(encoder, index, questions, output):
     output = Path(output)
 
     if output.exists():
-        raise FileExistsError(f"Файл уже существует: {output}")
+        raise FileExistsError(f"File already exists: {output}")
 
     loaded = load_index(index, encoder.device)
     qids, docs, page_ids, scores, lengths = [], [], [], [], []

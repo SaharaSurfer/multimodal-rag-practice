@@ -90,7 +90,7 @@ class Reranker:
             if type(m).__name__ == "Ministral3Attention"
         ]
         if not modules:
-            raise RuntimeError("не найдены модули внимания Ministral3")
+            raise RuntimeError("Ministral3 attention modules not found")
         for m in modules:
             m.is_causal = not on
 
@@ -188,7 +188,7 @@ def document(row, mode):
 
 def dump_scores(reranker, split, mode, output, k=POOL_K, log_every=50):
     if Path(output).exists():
-        raise FileExistsError(f"Файл уже существует: {output}")
+        raise FileExistsError(f"File already exists: {output}")
 
     questions = list(read_jsonl(DATA_DIR / f"{split}.jsonl"))
     pools = candidates(
@@ -209,7 +209,7 @@ def dump_scores(reranker, split, mode, output, k=POOL_K, log_every=50):
             logit, n = reranker.score_one(q["question"], text, img)
 
             if not np.isfinite(logit):
-                raise ValueError(f"{qid}/{page}: оценка {logit}")
+                raise ValueError(f"{qid}/{page}: score {logit}")
 
             scores.append(logit)
             lengths.append(n)
@@ -271,7 +271,7 @@ def run(variant, split, scores, output):
     output = Path(output)
 
     if output.exists():
-        raise FileExistsError(f"Файл уже существует: {output}")
+        raise FileExistsError(f"File already exists: {output}")
 
     questions = list(read_jsonl(DATA_DIR / f"{split}.jsonl"))
     full = variant == "full"
@@ -286,10 +286,10 @@ def run(variant, split, scores, output):
         qid = q["question_id"]
 
         if qid not in rerank or rerank[qid][0] != q["doc_id"]:
-            raise ValueError(f"нет оценок для {qid}")
+            raise ValueError(f"no scores for {qid}")
 
         if not np.array_equal(rerank[qid][1], pools[qid]):
-            raise ValueError(f"{qid}: страницы дампа не совпадают с пулом")
+            raise ValueError(f"{qid}: dump pages do not match the pool")
 
         if full:
             top = order(*rerank[qid][1:])[:5]

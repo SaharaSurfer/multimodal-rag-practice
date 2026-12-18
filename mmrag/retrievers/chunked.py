@@ -22,7 +22,7 @@ def split_pages(tokenizer, texts, max_tokens, stride):
     """
     if not 0 <= stride < max_tokens - 2 or max_tokens > 512:
         raise ValueError(
-            "Нужно 0 <= stride < max_tokens - 2 и max_tokens <= 512"
+            "Need 0 <= stride < max_tokens - 2 and max_tokens <= 512"
         )
 
     encoded = tokenizer(
@@ -39,7 +39,7 @@ def split_pages(tokenizer, texts, max_tokens, stride):
 def build_index(encoder, pages, index, max_tokens, stride, batch_size):
     if batch_size <= 0 or Path(index).suffix != ".npz":
         raise ValueError(
-            "Нужны положительный batch_size и имя индекса с расширением .npz"
+            "batch_size must be positive and the index name must end in .npz"
         )
 
     start = time.perf_counter()
@@ -108,16 +108,14 @@ def load_index(index):
 def score_question(encoder, loaded, question, top_k):
     """Page ids of the question's document (ascending) and their scores."""
     if top_k <= 0:
-        raise ValueError("Нужен положительный top_k")
+        raise ValueError("top_k must be positive")
 
     docs, pages, vectors = loaded
     query = encoder.encode([PREFIX + question["question"]])[0]
     ids = np.flatnonzero(docs == question["doc_id"])
 
     if not len(ids):
-        raise ValueError(
-            f"Документ отсутствует в индексе: {question['doc_id']}"
-        )
+        raise ValueError(f"Document not in the index: {question['doc_id']}")
 
     return page_scores(pages[ids], vectors[ids] @ query, top_k)
 

@@ -25,7 +25,8 @@ VARIANTS = [
 ]
 ENSEMBLE_VARIANTS = ["ens-rrf60", "ens-z", "ens-rrf60-slot", "ens-z-slot"]
 
-# Lever 8, declared before looking at which dev questions it matches.
+# Counting-question prior, declared before looking at which dev questions
+# it matches.
 HOW_MANY = re.compile(r"\bhow\s+many\b", re.IGNORECASE)
 TYPE_WORD = re.compile(
     r"\b(figures?|charts?|graphs?|plots?|images?|pictures?|photos?"
@@ -40,7 +41,7 @@ def save_scores(path, rows, meta=""):
     path = Path(path)
 
     if path.exists():
-        raise FileExistsError(f"Файл уже существует: {path}")
+        raise FileExistsError(f"File already exists: {path}")
 
     question_ids, doc_ids, pages, scores = [], [], [], []
 
@@ -48,7 +49,7 @@ def save_scores(path, rows, meta=""):
         page_ids = np.asarray(page_ids, dtype=np.int64)
 
         if np.any(np.diff(page_ids) <= 0) or len(page_ids) != len(values):
-            raise ValueError(f"{qid}: page_ids должны возрастать")
+            raise ValueError(f"{qid}: page_ids must be ascending")
 
         question_ids.append(qid)
         doc_ids.append(doc_id)
@@ -191,7 +192,7 @@ def fuse(variant, question, image, bm25=None, dense=None, block_types=None):
 
     for leg in (bm25, dense):
         if leg is not None and not np.array_equal(leg[0], page_ids):
-            raise ValueError(f"Страницы дампов расходятся: {question}")
+            raise ValueError(f"Dump pages differ: {question}")
 
     image_ranked = order(page_ids, image_scores)
 
@@ -236,7 +237,7 @@ def fuse_ensemble(variant, question, image, image2, bm25=None):
 
     for leg in (image2, bm25):
         if leg is not None and not np.array_equal(leg[0], page_ids):
-            raise ValueError(f"Страницы дампов расходятся: {question}")
+            raise ValueError(f"Dump pages differ: {question}")
 
     if variant.startswith("ens-rrf60"):
         fused = rrf(page_ids, [image[1], image2[1]], 60)
@@ -255,7 +256,7 @@ def run_ensemble(variant, split, image, image2, bm25, output):
     output = Path(output)
 
     if output.exists():
-        raise FileExistsError(f"Файл уже существует: {output}")
+        raise FileExistsError(f"File already exists: {output}")
 
     questions = list(read_jsonl(DATA_DIR / f"{split}.jsonl"))
     legs = {"image": load_scores(image), "image2": load_scores(image2)}
@@ -270,7 +271,7 @@ def run_ensemble(variant, split, image, image2, bm25, output):
 
         for name, scores in legs.items():
             if qid not in scores or scores[qid][0] != q["doc_id"]:
-                raise ValueError(f"{name}: нет оценок для {qid}")
+                raise ValueError(f"{name}: no scores for {qid}")
 
         top = fuse_ensemble(
             variant,
@@ -292,7 +293,7 @@ def run(variant, split, image, bm25, dense, output):
     output = Path(output)
 
     if output.exists():
-        raise FileExistsError(f"Файл уже существует: {output}")
+        raise FileExistsError(f"File already exists: {output}")
 
     questions = list(read_jsonl(DATA_DIR / f"{split}.jsonl"))
     legs = {"image": load_scores(image)}
@@ -311,7 +312,7 @@ def run(variant, split, image, bm25, dense, output):
 
         for name, scores in legs.items():
             if qid not in scores or scores[qid][0] != q["doc_id"]:
-                raise ValueError(f"{name}: нет оценок для {qid}")
+                raise ValueError(f"{name}: no scores for {qid}")
 
         top = fuse(
             variant,
@@ -382,7 +383,7 @@ def main():
 
     if args.variant in ENSEMBLE_VARIANTS:
         if args.image2 is None:
-            parser.error(f"{args.variant} требует --image2")
+            parser.error(f"{args.variant} requires --image2")
         print(
             json.dumps(
                 run_ensemble(

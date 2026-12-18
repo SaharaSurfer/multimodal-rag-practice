@@ -60,7 +60,7 @@ class Encoder:
 def build_index(encoder, pages, index, batch_size=4):
     if batch_size <= 0 or Path(index).suffix != ".npz":
         raise ValueError(
-            "Нужны положительный batch_size и имя индекса с расширением .npz"
+            "batch_size must be positive and the index name must end in .npz"
         )
 
     start = time.perf_counter()
@@ -108,7 +108,7 @@ def predict(encoder, index, questions, output):
         ids = np.flatnonzero(docs == q["doc_id"])
 
         if not len(ids):
-            raise ValueError(f"Документ отсутствует в индексе: {q['doc_id']}")
+            raise ValueError(f"Document not in the index: {q['doc_id']}")
 
         scores = vectors[ids] @ query
         best = ids[np.lexsort((pages[ids], -scores))[:5]]

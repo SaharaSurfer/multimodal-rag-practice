@@ -42,7 +42,7 @@ class PageBM25:
     def score(self, doc_id, question):
         """Page ids of the document (ascending) and their BM25 scores."""
         if doc_id not in self.docs:
-            raise ValueError(f"Документ отсутствует в pages.jsonl: {doc_id}")
+            raise ValueError(f"Document not in pages.jsonl: {doc_id}")
 
         pairs = sorted(self.docs[doc_id])
         page_ids, rows = [p for p, _ in pairs], [i for _, i in pairs]
@@ -78,7 +78,7 @@ def predict(encoder, bm25, index, questions, output, method, top_k, rrf_k):
             dense_ids, dense = score_question(encoder, loaded, q, top_k)
             if not np.array_equal(dense_ids, page_ids):
                 raise ValueError(
-                    f"Страницы индекса и pages.jsonl расходятся: {q['doc_id']}"
+                    f"Index pages and pages.jsonl differ: {q['doc_id']}"
                 )
             scores = (
                 dense
@@ -123,7 +123,7 @@ def main():
     args = parser.parse_args()
 
     if args.rrf_k < 0:
-        parser.error("--rrf-k должен быть неотрицательным")
+        parser.error("--rrf-k must be non-negative")
 
     encoder = Encoder(args.model_dir)
     bm25 = PageBM25(DATA_DIR / "pages.jsonl")

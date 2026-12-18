@@ -95,7 +95,7 @@ def page_texts(pages=DATA_DIR / "pages.jsonl"):
 def dump_scores(reranker, questions, scores_out, run_out, batch_size):
     for path in (scores_out, run_out):
         if Path(path).exists():
-            raise FileExistsError(f"Файл уже существует: {path}")
+            raise FileExistsError(f"File already exists: {path}")
 
     docs = page_texts()
     questions = list(read_jsonl(questions))
@@ -103,7 +103,7 @@ def dump_scores(reranker, questions, scores_out, run_out, batch_size):
 
     for q in questions:
         if q["doc_id"] not in docs:
-            raise ValueError(f"Документ отсутствует: {q['doc_id']}")
+            raise ValueError(f"Document not found: {q['doc_id']}")
 
         page_ids, page_text = docs[q["doc_id"]]
         spans.append((len(texts), len(texts) + len(page_ids)))
@@ -116,7 +116,7 @@ def dump_scores(reranker, questions, scores_out, run_out, batch_size):
     nans = int(np.isnan(scores).sum())
 
     if nans:
-        raise ValueError(f"{nans} оценок NaN; попробуйте --dtype fp32")
+        raise ValueError(f"{nans} NaN scores; try --dtype fp32")
 
     rows, predictions = [], []
 
@@ -168,7 +168,7 @@ def main():
     args = parser.parse_args()
 
     if args.batch_size <= 0 or args.max_length <= 0:
-        parser.error("--batch-size и --max-length должны быть положительными")
+        parser.error("--batch-size and --max-length must be positive")
 
     reranker = Reranker(args.model_dir, args.dtype, args.max_length)
     stats = dump_scores(

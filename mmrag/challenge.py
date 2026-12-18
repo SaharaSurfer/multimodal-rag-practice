@@ -10,9 +10,9 @@ def read_jsonl(path):
             try:
                 row = json.loads(line)
             except ValueError as exc:
-                raise ValueError(f"{path}:{i}: некорректный JSON") from exc
+                raise ValueError(f"{path}:{i}: invalid JSON") from exc
             if type(row) is not dict:
-                raise ValueError(f"{path}:{i}: ожидается объект")
+                raise ValueError(f"{path}:{i}: expected a JSON object")
             yield row
 
 
@@ -30,7 +30,7 @@ def page_catalog(path=DATA_DIR / "pages.jsonl"):
         pages = catalog.setdefault(page["doc_id"], set())
         if page["page_id"] in pages:
             raise ValueError(
-                f"Дубликат страницы {page['doc_id']}/{page['page_id']}"
+                f"Duplicate page {page['doc_id']}/{page['page_id']}"
             )
         pages.add(page["page_id"])
     return catalog
@@ -40,18 +40,18 @@ def validate(questions, predictions, catalog):
     expected = {q["question_id"]: q["doc_id"] for q in questions}
 
     if not expected or len(expected) != len(questions):
-        raise ValueError("Пустая выборка или повтор question_id в задании")
+        raise ValueError("Empty question set or duplicate question_id")
 
     result = {}
 
     for row in predictions:
         if set(row) != {"question_id", "page_ids"}:
-            raise ValueError("Ожидаются поля question_id и page_ids")
+            raise ValueError("Expected fields question_id and page_ids")
 
         key, ids = row["question_id"], row["page_ids"]
 
         if not isinstance(key, str) or key not in expected or key in result:
-            raise ValueError(f"Неизвестный или повторный question_id: {key}")
+            raise ValueError(f"Unknown or repeated question_id: {key}")
 
         allowed = catalog[expected[key]]
         k = min(5, len(allowed))
@@ -64,12 +64,13 @@ def validate(questions, predictions, catalog):
             or not set(ids) <= allowed
         ):
             raise ValueError(
-                f"{key}: нужно {k} разных целых page_id из {expected[key]}"
+                f"{key}: need {k} distinct integer page_ids "
+                f"from {expected[key]}"
             )
 
         result[key] = ids
 
     if missing := expected.keys() - result.keys():
-        raise ValueError(f"Нет предсказаний для {sorted(missing)}")
+        raise ValueError(f"No predictions for {sorted(missing)}")
 
     return result

@@ -49,7 +49,7 @@ def evaluate(questions, predictions, catalog):
 
     for q in questions:
         if not q["relevant"] or not set(q["relevant"]) <= catalog[q["doc_id"]]:
-            raise ValueError(f"Некорректная разметка {q['question_id']}")
+            raise ValueError(f"Invalid labels for {q['question_id']}")
 
         score = metrics(q["relevant"], answers[q["question_id"]])
         by_category[q["category"]].append(score)

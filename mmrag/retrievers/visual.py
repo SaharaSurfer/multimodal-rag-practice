@@ -102,7 +102,7 @@ def build_index(encoder, pages, index, batch_size):
 
     if batch_size <= 0 or Path(index).suffix != ".npz":
         raise ValueError(
-            "Нужны положительный batch_size и имя индекса с расширением .npz"
+            "batch_size must be positive and the index name must end in .npz"
         )
 
     start = time.perf_counter()
@@ -164,9 +164,7 @@ def score_question(encoder, loaded, question):
     ids = np.flatnonzero(docs == question["doc_id"])
 
     if not len(ids):
-        raise ValueError(
-            f"Документ отсутствует в индексе: {question['doc_id']}"
-        )
+        raise ValueError(f"Document not in the index: {question['doc_id']}")
 
     ids = ids[np.argsort(pages[ids])]
     query = encoder.torch.from_numpy(

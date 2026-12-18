@@ -15,9 +15,13 @@ def main():
         "file", nargs="?", type=Path, default=RUNS_DIR / "test.jsonl"
     )
     actions = parser.add_mutually_exclusive_group()
-    actions.add_argument("--history", action="store_true", help="Мои попытки")
     actions.add_argument(
-        "--check", action="store_true", help="Проверить локально без отправки"
+        "--history", action="store_true", help="list my submissions"
+    )
+    actions.add_argument(
+        "--check",
+        action="store_true",
+        help="validate locally without submitting",
     )
     args = parser.parse_args()
     payload = {}
@@ -33,7 +37,7 @@ def main():
         except (OSError, ValueError) as error:
             parser.error(str(error))
         if args.check:
-            print(f"Формат проверен. Вопросов: {len(predictions)}.")
+            print(f"Format OK. Questions: {len(predictions)}.")
             return
         payload["predictions"] = predictions
 
@@ -42,10 +46,10 @@ def main():
     key = os.getenv("CHALLENGE_KEY")
 
     if not key:
-        parser.error("Укажите CHALLENGE_KEY в .env")
+        parser.error("Set CHALLENGE_KEY in .env")
 
-    payload["full_name"] = os.getenv("STUDENT_FULL_NAME") or input("ФИО: ")
-    payload["group"] = os.getenv("STUDENT_GROUP") or input("Группа: ")
+    payload["full_name"] = os.getenv("STUDENT_FULL_NAME") or input("Name: ")
+    payload["group"] = os.getenv("STUDENT_GROUP") or input("Group: ")
     endpoint = "/history" if args.history else "/submit"
 
     try:
@@ -63,25 +67,25 @@ def main():
         except (ValueError, KeyError, TypeError):
             detail = None
         if not isinstance(detail, str):
-            detail = "Проверьте ФИО, группу и формат файла."
+            detail = "Check the full name, group and file format."
         parser.exit(
-            1, f"Ошибка сервера HTTP {error.response.status_code}. {detail}\n"
+            1, f"Server error HTTP {error.response.status_code}. {detail}\n"
         )
     except (httpx.RequestError, httpx.InvalidURL, ValueError):
         parser.exit(
             1,
-            "Сервер недоступен или вернул неверный ответ.\n",
+            "Server unreachable or returned an invalid response.\n",
         )
 
     if args.history:
         if not result:
-            print("Принятых попыток пока нет.")
+            print("No accepted submissions yet.")
         attempts = result
     else:
         print(
-            "Эта выдача уже сдана."
+            "These predictions were already submitted."
             if result["repeated"]
-            else "Решение принято."
+            else "Submission accepted."
         )
         attempts = [result]
 
@@ -95,7 +99,7 @@ def main():
             f"AllEvidence@5 {row['all_evidence@5']:.4f}"
         )
 
-    print("Рейтинг", url + "/")
+    print("Leaderboard", url + "/")
 
 
 if __name__ == "__main__":
