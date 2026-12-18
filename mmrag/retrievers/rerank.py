@@ -1,22 +1,4 @@
-"""Text cross-encoder reranker over page OCR (ticket 05, lever 7).
-
-``BAAI/bge-reranker-v2-m3`` (Apache-2.0, XLM-RoBERTa large with a one-logit
-classification head, no LM head) reads the pair (question, page OCR text) and
-returns a relevance logit. Every page of the question's document is scored,
-with no top-k cutoff, so the scores can be dumped in the layout of
-``mmrag.retrievers.fusion`` and used there as a text leg
-(``python -m mmrag.retrievers.fusion run slot --bm25 runs/scores-bge-dev.npz``).
-
-The page text is ``ocr_text`` from ``pages.jsonl``, the same text
-``.hybrid.PageBM25`` indexes; empty pages are scored as empty strings.
-Pairs are truncated to ``max_length=1024`` tokens (the length the model was
-fine-tuned at, as its maintainer recommends) by cutting the page's tail; the
-question is never cut. Pairs are sorted by length before batching, so padding
-is small and the result does not depend on the batch order.
-
-``scores`` writes ``runs/scores-bge-<split>.npz`` (raw logits, higher is
-better) and the reranker-only run ``runs/rerank-bge-<split>.jsonl``.
-"""
+"""Text cross-encoder reranker over page OCR."""
 
 import argparse
 import json

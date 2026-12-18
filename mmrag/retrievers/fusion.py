@@ -1,44 +1,4 @@
-"""Text+image fusion over dumped per-page scores (ticket 05, levers 6 and 8).
-
-Retrieval legs are run once and their page scores dumped; every fusion
-variant is then a cheap function of the dumps, so it can be rerun in seconds
-on a new image encoder.
-
-Score dump layout (``runs/scores-<leg>-<split>.npz``, written by
-``save_scores``):
-
-- ``question_ids`` (Q,) str and ``doc_ids`` (Q,) str, in the split's order;
-- ``offsets`` (Q+1,) int64: question ``i`` owns rows
-  ``offsets[i]:offsets[i+1]``;
-- ``page_ids`` (N,) int64: every page of the question's document (the same
-  per-document scoping as ``.visual`` and ``.hybrid``), ascending;
-- ``scores`` (N,) float64: the leg's score of that page, higher is better;
-- ``meta`` () str: free-text description of the leg.
-
-Rankings sort by score descending, ties to the lower ``page_id`` (as in
-``mmrag.retrievers.visual`` and ``mmrag.retrievers.hybrid``).
-
-Variants (``image`` is the image leg, ``bm25`` the BM25 leg, ``hybrid`` the
-text hybrid of ticket 01, i.e. RRF k=60 of BM25 and chunked dense):
-
-- ``image``, ``bm25``: one leg alone (references);
-- ``rrf60``, ``rrf5``: RRF of image and BM25 with k=60 (ticket 02) or k=5;
-- ``slot``: image top 4, then BM25's best page not among them;
-- ``slot-hybrid``: the same with the text hybrid as the slot-filler;
-- ``prior``: for counting questions (``COUNTING`` below), pages with a block
-  of the asked type go before pages without one, image order within groups;
-- ``slot-prior``: ``prior`` applied to the image ranking, then ``slot``.
-
-Ensemble variants (ticket 05, lever 2) take a second image leg
-(``--image2``) and fuse the two image legs with no fitted weight:
-
-- ``ens-rrf60``: RRF k=60 of the two image legs;
-- ``ens-z``: per-question z-score of each image leg's page scores, summed
-  with equal weight (a leg with constant scores contributes zeros);
-- ``ens-rrf60-slot``, ``ens-z-slot``: the ensemble ranking in place of the
-  image ranking of ``slot`` (ensemble top 4, then BM25's best page not among
-  them).
-"""
+"""Text+image fusion over dumped per-page scores."""
 
 import argparse
 import json

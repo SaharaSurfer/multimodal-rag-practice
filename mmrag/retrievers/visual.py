@@ -1,18 +1,4 @@
-"""Visual retrieval: ColModernVBERT over page images, scored by MaxSim.
-
-Each page JPEG is encoded by ColModernVBERT (a 250M late-interaction
-vision-language encoder) into about a thousand 128-dimensional vectors: the
-Idefics3 processor upscales the page to 2048 px on the long side and cuts it
-into 512-px tiles plus a global view. A question becomes one vector per token.
-The page score is MaxSim: for every question token take its best-matching page
-vector, then sum. Only the question's document is searched. The OCR text is
-not used.
-
-The model is run through plain ``transformers``; the 768->128 projection that
-sentence-transformers would apply is loaded from the checkpoint's
-``1_Dense/model.safetensors``. With the prompts below this reproduces the
-sentence-transformers embeddings exactly.
-"""
+"""Visual retrieval: ColModernVBERT over page images, scored by MaxSim."""
 
 import argparse
 import json

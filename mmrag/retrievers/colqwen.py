@@ -1,24 +1,4 @@
-"""Visual retrieval: ColQwen2 v1.0 over page images, scored by MaxSim.
-
-A drop-in sibling of ``.visual`` (ColModernVBERT) with a stronger
-encoder. ColQwen2 is Qwen2-VL-2B with a 1536->128 projection, run through the
-native ``transformers`` classes ``ColQwen2ForRetrieval`` / ``ColQwen2Processor``
-(no colpali-engine, no sentence-transformers). Each page JPEG keeps its aspect
-ratio: the Qwen2-VL processor rounds both sides to multiples of 28 px and caps
-the area at 768 merged patches (602,112 px), so 612x792 pages are encoded at
-native resolution (~616 image tokens) and larger pages are downscaled. A
-question becomes "Query: <question>" plus ten pad tokens, one vector per token.
-The page score is MaxSim, as in ``.visual``; only the question's document
-is searched and the OCR text is not used.
-
-Index layout, MaxSim scoring and the search loop are imported from
-``.visual``; only the encoder differs. ``scores`` dumps the MaxSim score
-of every page of the question's document (see ``dump_scores``) so that fusion
-experiments can be rerun without the GPU.
-
-The T4 has no bf16, so the model runs in fp16 (default) or fp32 with SDPA
-attention; FlashAttention-2 is never requested.
-"""
+"""Visual retrieval: ColQwen2 v1.0 over page images, scored by MaxSim."""
 
 import argparse
 import json

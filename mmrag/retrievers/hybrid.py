@@ -1,13 +1,4 @@
-"""Hybrid retrieval: chunked dense ranking fused with BM25 by RRF.
-
-The dense side is ``.chunked`` (its index and top_k aggregation). BM25
-(``rank_bm25.BM25Okapi``, library defaults) is built at search time over the
-OCR text of every page in ``pages.jsonl``, so its IDF statistics are
-corpus-wide, and a question is scored only against its document's pages.
-Text is lowercased and split on ``\\w+``; question stopwords (scikit-learn's
-English list) are dropped. The two page rankings are fused with Reciprocal
-Rank Fusion: ``1/(k + rank_dense) + 1/(k + rank_bm25)``, with k=60.
-"""
+"""Hybrid retrieval: chunked dense ranking fused with BM25 by RRF."""
 
 import argparse
 import json

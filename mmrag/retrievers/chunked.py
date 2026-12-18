@@ -1,12 +1,4 @@
-"""Chunked dense retrieval: BGE over overlapping token windows of page OCR.
-
-Every page is split into windows of ``max_tokens`` tokens (including the
-[CLS]/[SEP] special tokens) that overlap by ``stride`` tokens, so no page text
-is lost to truncation. Each window is embedded like a baseline page and stored
-with its ``doc_id``/``page_id``. At search time the question is scored against
-all windows of the given document, and window scores are aggregated into page
-scores: the mean of a page's ``top_k`` best windows (``top_k=1`` is max).
-"""
+"""Chunked dense retrieval: BGE over overlapping token windows of page OCR."""
 
 import argparse
 import json
