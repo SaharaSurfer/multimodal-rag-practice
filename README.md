@@ -17,14 +17,14 @@ Test numbers come from the evaluation server, test labels are not public.
 
 **Software.**
 
-- Linux with an NVIDIA driver recent enough for CUDA 13. 
+- Linux with an NVIDIA driver recent enough for CUDA 13.
 - Python 3.12 (3.13 is allowed by `pyproject.toml` but untested).
 - [Poetry](https://python-poetry.org/) 2.x.
 - About 6 GB of disk for the Python environment, plus model weights.
 
 ## Setup
 
-### 1. Install the project
+### Install the project
 
 ```bash
 git clone git@github.com:SaharaSurfer/multimodal-rag-practice.git
@@ -35,7 +35,7 @@ eval "$(poetry env activate)"   # or prefix every command with `poetry run`
 
 With [Nix](https://nixos.org/) and [devenv](https://devenv.sh/), `devenv shell` (or `direnv allow`) replaces this step.
 
-### 2. Model weights
+### Model weights
 
 Weights are downloaded from Hugging Face on first use, pinned to the revisions in the code, and cached in `~/.cache/huggingface`. To run offline, download a model beforehand and pass its directory with `--model-dir`.
 
@@ -60,7 +60,7 @@ On the RTX 3070 Laptop, `scores` takes about 5 minutes for dev (1,172 pairs) and
 ### Options
 
 - `--dtype fp32` runs the model in full precision (about 6.4 GB of GPU memory, about three times slower).
-- `--mode image` or `--mode text` gives the reranker only the page image or only the OCR text.
+- `--mode image` or `--mode text` gives the reranker only the page image or only the OCR text. Pass the same `--mode` to `run` as well: the files get an `-image` or `-text` suffix.
 - `--pool 10` (with `run pool10`) reranks only the union of the ColModernVBERT and BM25 top-10 pages.
 
 ## Evaluation
@@ -87,9 +87,9 @@ Every configuration tried along the way can be rerun. Each command defaults to `
 | ColQwen2 v1.0 | 0.839 | `retrievers.colqwen index`, then `retrievers.colqwen search` |
 | bge-reranker-v2-m3, every page | 0.867 | `retrievers.rerank scores` |
 | ColModernVBERT | 0.880 | `retrievers.visual index`, then `retrievers.visual search` |
-| ColModernVBERT top 4 + best BM25 page | 0.913 | `retrievers.fusion dump visual`, `retrievers.fusion dump bm25`, then `retrievers.fusion run slot` |
+| ColModernVBERT top 4 + best BM25 page | 0.913 | `retrievers.visual index`, `retrievers.fusion dump visual`, `retrievers.fusion dump bm25`, then `retrievers.fusion run slot` |
 | ColModernVBERT top 4 + best bge page | 0.922 | as above, plus `retrievers.rerank scores`, then `retrievers.fusion run slot --bm25 runs/scores-bge-dev.npz --tag bge` |
-| Nemotron over the ColModernVBERT + BM25 top-10 pool | 0.952 | the two `fusion dump` commands, then `retrievers.rerank_vlm scores --pool 10` and `retrievers.rerank_vlm run pool10` |
+| Nemotron over the ColModernVBERT + BM25 top-10 pool | 0.952 | `retrievers.visual index` and the two `fusion dump` commands, then `retrievers.rerank_vlm scores --pool 10` and `retrievers.rerank_vlm run pool10` |
 | **Nemotron over every page** | **0.947** | see [Running the solution](#running-the-solution) |
 
 The pool variant scores slightly higher on dev, but every-page reranking was chosen because test documents are longer (median 37 pages against 20 on dev), and it scored 0.960 on test against 0.915 for the pool.
