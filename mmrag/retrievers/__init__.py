@@ -1,7 +1,6 @@
-"""Retrievers, fusion and rerankers tried on top of ``mmrag.baseline``.
+"""Retrievers, fusion and rerankers, in the order they were tried.
 
-In the order they were tried:
-
+- ``baseline``: the course baseline, BGE over whole-page OCR;
 - ``chunked``: dense retrieval over OCR chunks, aggregated per page;
 - ``hybrid``: page-level BM25 and its RRF with ``chunked``;
 - ``visual``: ColModernVBERT late interaction over page images;

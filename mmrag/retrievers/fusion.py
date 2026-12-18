@@ -100,7 +100,7 @@ def dump(leg, split, output, model_dir=None, index=None):
             )
         meta = "hybrid.PageBM25 (BM25Okapi defaults, corpus-wide IDF)"
     elif leg == "dense":
-        from ..baseline import Encoder
+        from .baseline import Encoder
         from .chunked import load_index, score_question
 
         encoder = Encoder(model_dir)

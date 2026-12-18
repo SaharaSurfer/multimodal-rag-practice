@@ -28,14 +28,14 @@ poetry install            # или: devenv shell
 Выполните из корня комплекта следующие команды.
 
 ```bash
-python -m mmrag.baseline index
-python -m mmrag.baseline search --split dev
+python -m mmrag.retrievers.baseline index
+python -m mmrag.retrievers.baseline search --split dev
 python -m mmrag.evaluate runs/dev.jsonl
-python -m mmrag.baseline search --split test
+python -m mmrag.retrievers.baseline search --split test
 python -m mmrag.evaluate runs/test.jsonl --questions data/test.jsonl
 ```
 
-Индекс сохраняется в `runs/index.npz`, файл для сдачи — `runs/test.jsonl`. После изменения модели или обработки страниц перестройте индекс. Для уменьшения потребления памяти используйте `python -m mmrag.baseline index --batch-size 2`. Первый запуск загружает веса модели с Hugging Face. Для автономного запуска передайте обеим командам `baseline.py` аргумент `--model-dir /путь/к/модели`.
+Индекс сохраняется в `runs/index.npz`, файл для сдачи — `runs/test.jsonl`. После изменения модели или обработки страниц перестройте индекс. Для уменьшения потребления памяти используйте `python -m mmrag.retrievers.baseline index --batch-size 2`. Первый запуск загружает веса модели с Hugging Face. Для автономного запуска передайте обеим командам `baseline.py` аргумент `--model-dir /путь/к/модели`.
 
 ## Данные
 
@@ -64,7 +64,7 @@ python -m mmrag.evaluate runs/test.jsonl --questions data/test.jsonl
 
 ## Стартовый метод и идеи для экспериментов
 
-[baseline.py](mmrag/baseline.py) кодирует OCR целой страницы моделью [BAAI/bge-large-en-v1.5](https://huggingface.co/BAAI/bge-large-en-v1.5). Вход обрезается до 512 токенов. К вопросу добавляется поисковая инструкция BGE. Для страницы и вопроса берётся L2-нормированный вектор первого токена. Поиск идёт по скалярному произведению внутри заданного документа. При одинаковой близости первой идёт страница с меньшим номером.
+[baseline.py](mmrag/retrievers/baseline.py) кодирует OCR целой страницы моделью [BAAI/bge-large-en-v1.5](https://huggingface.co/BAAI/bge-large-en-v1.5). Вход обрезается до 512 токенов. К вопросу добавляется поисковая инструкция BGE. Для страницы и вопроса берётся L2-нормированный вектор первого токена. Поиск идёт по скалярному произведению внутри заданного документа. При одинаковой близости первой идёт страница с меньшим номером.
 
 Сначала изучите ошибки на dev. Для длинных страниц попробуйте чанкинг и агрегацию по странице. Для чисел и терминов сравните BM25 с плотным поиском и объединением рангов. Для таблиц и графиков можно использовать координаты блоков, визуальные энкодеры, ColPali, VisRAG, ModernVBERT, ColBERT, MaxSim или переранжирование. Допускаются квантование и сжатие индекса. Выбор архитектуры свободный, мультимодальная модель необязательна.
 

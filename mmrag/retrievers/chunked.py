@@ -8,9 +8,9 @@ from pathlib import Path
 
 import numpy as np
 
-from ..baseline import PREFIX, Encoder
 from ..challenge import read_jsonl, write_jsonl
 from ..paths import DATA_DIR, RUNS_DIR
+from .baseline import PREFIX, Encoder
 
 
 def split_pages(tokenizer, texts, max_tokens, stride):
