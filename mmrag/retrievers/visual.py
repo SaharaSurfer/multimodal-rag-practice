@@ -39,6 +39,7 @@ class Encoder:
             dtype={"fp32": torch.float32, "fp16": torch.float16}[dtype],
         )
         self.model.eval().to(self.device)
+
         if model_dir:
             dense = Path(model_dir) / "1_Dense" / "model.safetensors"
         else:
@@ -47,6 +48,7 @@ class Encoder:
             dense = hf_hub_download(
                 MODEL, "1_Dense/model.safetensors", revision=REVISION
             )
+
         weights = load_file(dense)
         self.proj = torch.nn.Linear(768, 128).to(self.model.dtype)
         self.proj.load_state_dict(
@@ -58,10 +60,13 @@ class Encoder:
         """Normalised 128-d vectors of every non-padding token, per input."""
         torch = self.torch
         batch = batch.to(self.device)
+
         with torch.inference_mode():
             hidden = self.model(**batch).last_hidden_state
             vectors = torch.nn.functional.normalize(self.proj(hidden), dim=-1)
+
         mask = batch["attention_mask"].bool()
+
         return [
             v[m].float().cpu().numpy()
             for v, m in zip(vectors, mask, strict=True)
@@ -99,22 +104,28 @@ def build_index(encoder, pages, index, batch_size):
         raise ValueError(
             "Нужны положительный batch_size и имя индекса с расширением .npz"
         )
+
     start = time.perf_counter()
     rows = list(read_jsonl(pages))
     vectors = []
+
     for pos in range(0, len(rows), batch_size):
         chunk = rows[pos : pos + batch_size]
         images = []
+
         for r in chunk:
             with Image.open(DATA_DIR / r["image"]) as image:
                 images.append(image.convert("RGB"))
+
         vectors.extend(v.astype(np.float16) for v in encoder.pages(images))
+
         if pos % (batch_size * 25) == 0:
             print(
                 f"{pos + len(chunk)}/{len(rows)} pages, "
                 f"{time.perf_counter() - start:.1f} s",
                 flush=True,
             )
+
     lengths = np.array([len(v) for v in vectors])
     index = Path(index)
     index.parent.mkdir(exist_ok=True, parents=True)
@@ -125,6 +136,7 @@ def build_index(encoder, pages, index, batch_size):
         docs=np.array([r["doc_id"] for r in rows]),
         pages=np.array([r["page_id"] for r in rows]),
     )
+
     return {
         "device": encoder.device,
         "dtype": str(encoder.model.dtype),
@@ -150,10 +162,12 @@ def score_question(encoder, loaded, question):
     """Page ids of the question's document (ascending) and MaxSim scores."""
     docs, pages, offsets, vectors = loaded
     ids = np.flatnonzero(docs == question["doc_id"])
+
     if not len(ids):
         raise ValueError(
             f"Документ отсутствует в индексе: {question['doc_id']}"
         )
+
     ids = ids[np.argsort(pages[ids])]
     query = encoder.torch.from_numpy(
         encoder.queries([question["question"]])[0]
@@ -167,12 +181,14 @@ def score_question(encoder, loaded, question):
             for i in ids
         ]
     )
+
     return pages[ids], scores
 
 
 def predict(encoder, index, questions, output):
     loaded = load_index(index, encoder.device)
     predictions, latencies = [], []
+
     for q in read_jsonl(questions):
         start = time.perf_counter()
         page_ids, scores = score_question(encoder, loaded, q)
@@ -181,7 +197,9 @@ def predict(encoder, index, questions, output):
             {"question_id": q["question_id"], "page_ids": best.tolist()}
         )
         latencies.append(1000 * (time.perf_counter() - start))
+
     write_jsonl(output, predictions)
+
     return {
         "device": encoder.device,
         "questions": len(predictions),
@@ -202,8 +220,10 @@ def main():
     parser.add_argument("--batch-size", type=int, default=2)
     parser.add_argument("--split", choices=["dev", "test"], default="dev")
     parser.add_argument("--output", type=Path)
+
     args = parser.parse_args()
     encoder = Encoder(args.model_dir, args.dtype)
+
     if args.action == "index":
         stats = build_index(
             encoder, DATA_DIR / "pages.jsonl", args.index, args.batch_size
@@ -215,6 +235,7 @@ def main():
             DATA_DIR / f"{args.split}.jsonl",
             args.output or RUNS_DIR / f"visual-{args.split}.jsonl",
         )
+
     print(json.dumps(stats, indent=2))
 
 

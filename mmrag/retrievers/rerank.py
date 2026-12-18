@@ -54,6 +54,7 @@ class Reranker:
         estimate = np.add(self.lengths(queries), self.lengths(texts))
         longest_first = np.argsort(-estimate, kind="stable")
         result = np.empty(len(queries))
+
         for pos in range(0, len(queries), batch_size):
             ids = longest_first[pos : pos + batch_size]
             batch = self.tokenizer(
@@ -64,9 +65,12 @@ class Reranker:
                 padding=True,
                 return_tensors="pt",
             ).to(self.device)
+
             with torch.inference_mode():
                 logits = self.model(**batch).logits[:, 0]
+
             result[ids] = logits.float().cpu().numpy()
+
         return result
 
     def peak_mib(self):
@@ -78,8 +82,10 @@ class Reranker:
 def page_texts(pages=DATA_DIR / "pages.jsonl"):
     """doc_id -> (page_ids ascending, OCR texts)."""
     docs = {}
+
     for r in read_jsonl(pages):
         docs.setdefault(r["doc_id"], []).append((r["page_id"], r["ocr_text"]))
+
     return {
         doc: (np.array([p for p, _ in rows]), [t for _, t in rows])
         for doc, rows in ((d, sorted(v)) for d, v in docs.items())
@@ -90,23 +96,30 @@ def dump_scores(reranker, questions, scores_out, run_out, batch_size):
     for path in (scores_out, run_out):
         if Path(path).exists():
             raise FileExistsError(f"Файл уже существует: {path}")
+
     docs = page_texts()
     questions = list(read_jsonl(questions))
     queries, texts, spans = [], [], []
+
     for q in questions:
         if q["doc_id"] not in docs:
             raise ValueError(f"Документ отсутствует: {q['doc_id']}")
+
         page_ids, page_text = docs[q["doc_id"]]
         spans.append((len(texts), len(texts) + len(page_ids)))
         queries.extend([q["question"]] * len(page_ids))
         texts.extend(page_text)
+
     start = time.perf_counter()
     scores = reranker.score(queries, texts, batch_size)
     seconds = time.perf_counter() - start
     nans = int(np.isnan(scores).sum())
+
     if nans:
         raise ValueError(f"{nans} оценок NaN; попробуйте --dtype fp32")
+
     rows, predictions = [], []
+
     for q, (a, b) in zip(questions, spans, strict=True):
         page_ids = docs[q["doc_id"]][0]
         rows.append((q["question_id"], q["doc_id"], page_ids, scores[a:b]))
@@ -114,6 +127,7 @@ def dump_scores(reranker, questions, scores_out, run_out, batch_size):
         predictions.append(
             {"question_id": q["question_id"], "page_ids": top.tolist()}
         )
+
     dtype = str(reranker.model.dtype)
     save_scores(
         scores_out,
@@ -127,6 +141,7 @@ def dump_scores(reranker, questions, scores_out, run_out, batch_size):
         + 4
         + np.array(reranker.lengths(queries))
     )
+
     return {
         "device": reranker.device,
         "dtype": dtype,
@@ -149,9 +164,12 @@ def main():
     parser.add_argument("--split", choices=["dev", "test"], default="dev")
     parser.add_argument("--scores-output", type=Path)
     parser.add_argument("--output", type=Path)
+
     args = parser.parse_args()
+
     if args.batch_size <= 0 or args.max_length <= 0:
         parser.error("--batch-size и --max-length должны быть положительными")
+
     reranker = Reranker(args.model_dir, args.dtype, args.max_length)
     stats = dump_scores(
         reranker,

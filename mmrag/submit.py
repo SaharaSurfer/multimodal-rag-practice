@@ -21,6 +21,7 @@ def main():
     )
     args = parser.parse_args()
     payload = {}
+
     if not args.history:
         try:
             predictions = list(read_jsonl(args.file))
@@ -39,11 +40,14 @@ def main():
     load_dotenv(ROOT / ".env")
     url = os.getenv("CHALLENGE_URL", "http://127.0.0.1:8000").rstrip("/")
     key = os.getenv("CHALLENGE_KEY")
+
     if not key:
         parser.error("Укажите CHALLENGE_KEY в .env")
+
     payload["full_name"] = os.getenv("STUDENT_FULL_NAME") or input("ФИО: ")
     payload["group"] = os.getenv("STUDENT_GROUP") or input("Группа: ")
     endpoint = "/history" if args.history else "/submit"
+
     try:
         response = httpx.post(
             url + endpoint,
@@ -80,6 +84,7 @@ def main():
             else "Решение принято."
         )
         attempts = [result]
+
     for row in attempts:
         print(
             f"#{row['id']} "
@@ -89,6 +94,7 @@ def main():
             f"MRR@5 {row['mrr@5']:.4f} "
             f"AllEvidence@5 {row['all_evidence@5']:.4f}"
         )
+
     print("Рейтинг", url + "/")
 
 

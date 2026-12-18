@@ -44,6 +44,7 @@ class Encoder:
         import torch
 
         batch = batch.to(self.device)
+
         with torch.inference_mode():
             cls = self.model(**batch).last_hidden_state[:, 0]
             return torch.nn.functional.normalize(cls, dim=1).cpu().numpy()
@@ -61,10 +62,12 @@ def build_index(encoder, pages, index, batch_size=4):
         raise ValueError(
             "Нужны положительный batch_size и имя индекса с расширением .npz"
         )
+
     start = time.perf_counter()
     rows = list(read_jsonl(pages))
     order = sorted(range(len(rows)), key=lambda i: len(rows[i]["ocr_text"]))
     batches = []
+
     for pos in range(0, len(rows), batch_size):
         ids = order[pos : pos + batch_size]
         batches.append(encoder.encode([rows[i]["ocr_text"] for i in ids]))
@@ -74,6 +77,7 @@ def build_index(encoder, pages, index, batch_size=4):
                 f"{time.perf_counter() - start:.1f} s",
                 flush=True,
             )
+
     index = Path(index)
     index.parent.mkdir(exist_ok=True, parents=True)
     np.savez(
@@ -82,6 +86,7 @@ def build_index(encoder, pages, index, batch_size=4):
         docs=[r["doc_id"] for r in rows],
         pages=[r["page_id"] for r in rows],
     )
+
     return {
         "device": encoder.device,
         "pages": len(rows),
@@ -94,20 +99,26 @@ def build_index(encoder, pages, index, batch_size=4):
 def predict(encoder, index, questions, output):
     with np.load(index) as f:
         docs, pages, vectors = f["docs"], f["pages"], f["vectors"]
+
     predictions, latencies = [], []
+
     for q in read_jsonl(questions):
         start = time.perf_counter()
         query = encoder.encode([PREFIX + q["question"]])[0]
         ids = np.flatnonzero(docs == q["doc_id"])
+
         if not len(ids):
             raise ValueError(f"Документ отсутствует в индексе: {q['doc_id']}")
+
         scores = vectors[ids] @ query
         best = ids[np.lexsort((pages[ids], -scores))[:5]]
         predictions.append(
             {"question_id": q["question_id"], "page_ids": pages[best].tolist()}
         )
         latencies.append(1000 * (time.perf_counter() - start))
+
     write_jsonl(output, predictions)
+
     return {
         "device": encoder.device,
         "questions": len(predictions),
@@ -125,8 +136,10 @@ def main():
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--split", choices=["dev", "test"], default="dev")
     parser.add_argument("--output", type=Path)
+
     args = parser.parse_args()
     encoder = Encoder(args.model_dir)
+
     if args.action == "index":
         stats = build_index(
             encoder, DATA_DIR / "pages.jsonl", args.index, args.batch_size
@@ -138,6 +151,7 @@ def main():
             DATA_DIR / f"{args.split}.jsonl",
             args.output or RUNS_DIR / f"{args.split}.jsonl",
         )
+
     print(json.dumps(stats, indent=2))
 
 

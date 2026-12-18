@@ -40,13 +40,17 @@ class Encoder:
         """Normalised 128-d vectors of every non-padding token, per input."""
         torch = self.torch
         batch = batch.to(self.device)
+
         with torch.inference_mode():
             vectors = self.model(**batch).embeddings
+
         if not torch.isfinite(vectors).all():
             raise FloatingPointError(
                 f"Non-finite embeddings in {self.model.dtype}; use --dtype fp32"
             )
+
         mask = batch["attention_mask"].bool()
+
         return [
             v[m].float().cpu().numpy()
             for v, m in zip(vectors, mask, strict=True)
@@ -79,10 +83,13 @@ def dump_scores(encoder, index, questions, output):
     - ``meta`` () str: description of the leg.
     """
     output = Path(output)
+
     if output.exists():
         raise FileExistsError(f"Файл уже существует: {output}")
+
     loaded = load_index(index, encoder.device)
     qids, docs, page_ids, scores, lengths = [], [], [], [], []
+
     for q in read_jsonl(questions):
         ids, s = score_question(encoder, loaded, q)
         qids.append(q["question_id"])
@@ -90,6 +97,7 @@ def dump_scores(encoder, index, questions, output):
         page_ids.append(ids.astype(np.int64))
         scores.append(s.astype(np.float64))
         lengths.append(len(ids))
+
     output.parent.mkdir(exist_ok=True, parents=True)
     np.savez(
         output,
@@ -103,6 +111,7 @@ def dump_scores(encoder, index, questions, output):
             f"index {Path(index).name}"
         ),
     )
+
     return {"questions": len(qids), "rows": int(sum(lengths))}
 
 
@@ -117,9 +126,11 @@ def main():
     parser.add_argument("--batch-size", type=int, default=2)
     parser.add_argument("--split", choices=["dev", "test"], default="dev")
     parser.add_argument("--output", type=Path)
+
     args = parser.parse_args()
     encoder = Encoder(args.model_dir, args.dtype)
     questions = DATA_DIR / f"{args.split}.jsonl"
+
     if args.action == "index":
         stats = build_index(
             encoder, DATA_DIR / "pages.jsonl", args.index, args.batch_size
@@ -138,6 +149,7 @@ def main():
             questions,
             args.output or RUNS_DIR / f"colqwen2-scores-{args.split}.npz",
         )
+
     print(json.dumps(stats, indent=2))
 
 

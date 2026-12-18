@@ -15,6 +15,7 @@ def metrics(relevant, ranked):
     ideal = math.fsum(
         1 / math.log2(r + 1) for r in range(1, min(5, len(gold)) + 1)
     )
+
     return {
         "recall@5": Fraction(len(ranks), len(gold)),
         "ndcg@5": dcg / ideal,
@@ -39,16 +40,21 @@ def average(rows):
 
 def evaluate(questions, predictions, catalog):
     answers = validate(questions, predictions, catalog)
+
     if "relevant" not in questions[0]:
         return {"valid": True, "count": len(answers)}
+
     by_category = defaultdict(list)
     scores = []
+
     for q in questions:
         if not q["relevant"] or not set(q["relevant"]) <= catalog[q["doc_id"]]:
             raise ValueError(f"Некорректная разметка {q['question_id']}")
+
         score = metrics(q["relevant"], answers[q["question_id"]])
         by_category[q["category"]].append(score)
         scores.append(score)
+
     return {
         "overall": average(scores),
         "categories": {k: average(v) for k, v in sorted(by_category.items())},
@@ -60,7 +66,9 @@ def main():
     parser.add_argument("predictions")
     parser.add_argument("--questions", default=DATA_DIR / "dev.jsonl")
     parser.add_argument("--pages", default=DATA_DIR / "pages.jsonl")
+
     args = parser.parse_args()
+
     try:
         result = evaluate(
             list(read_jsonl(args.questions)),
@@ -69,6 +77,7 @@ def main():
         )
     except (ValueError, OSError) as exc:
         parser.error(str(exc))
+
     print(json.dumps(result, indent=2))
 
 

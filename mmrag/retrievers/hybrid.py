@@ -33,18 +33,22 @@ class PageBM25:
         rows = list(read_jsonl(pages))
         self.bm25 = BM25Okapi([tokenize(r["ocr_text"]) for r in rows])
         self.docs = defaultdict(list)
+
         for i, r in enumerate(rows):
             self.docs[r["doc_id"]].append((r["page_id"], i))
+
         self.seconds = time.perf_counter() - start
 
     def score(self, doc_id, question):
         """Page ids of the document (ascending) and their BM25 scores."""
         if doc_id not in self.docs:
             raise ValueError(f"Документ отсутствует в pages.jsonl: {doc_id}")
+
         pairs = sorted(self.docs[doc_id])
         page_ids, rows = [p for p, _ in pairs], [i for _, i in pairs]
         query = [w for w in tokenize(question) if w not in ENGLISH_STOP_WORDS]
         scores = self.bm25.get_batch_scores(query, rows)
+
         return np.array(page_ids), np.asarray(scores, dtype=float)
 
 
@@ -52,6 +56,7 @@ def ranks(page_ids, scores):
     """1-based rank of each page; ties go to the lower page_id."""
     result = np.empty(len(page_ids), dtype=int)
     result[np.lexsort((page_ids, -scores))] = np.arange(1, len(page_ids) + 1)
+
     return result
 
 
@@ -62,9 +67,11 @@ def rrf(page_ids, rankings, k):
 def predict(encoder, bm25, index, questions, output, method, top_k, rrf_k):
     loaded = load_index(index)
     predictions, latencies = [], []
+
     for q in read_jsonl(questions):
         start = time.perf_counter()
         page_ids, lexical = bm25.score(q["doc_id"], q["question"])
+
         if method == "bm25":
             scores = lexical
         else:
@@ -78,12 +85,15 @@ def predict(encoder, bm25, index, questions, output, method, top_k, rrf_k):
                 if method == "dense"
                 else rrf(page_ids, [dense, lexical], rrf_k)
             )
+
         best = page_ids[np.lexsort((page_ids, -scores))[:5]]
         predictions.append(
             {"question_id": q["question_id"], "page_ids": best.tolist()}
         )
         latencies.append(1000 * (time.perf_counter() - start))
+
     write_jsonl(output, predictions)
+
     return {
         "device": encoder.device,
         "questions": len(predictions),
@@ -109,9 +119,12 @@ def main():
     parser.add_argument("--rrf-k", type=int, default=60)
     parser.add_argument("--split", choices=["dev", "test"], default="dev")
     parser.add_argument("--output", type=Path)
+
     args = parser.parse_args()
+
     if args.rrf_k < 0:
         parser.error("--rrf-k должен быть неотрицательным")
+
     encoder = Encoder(args.model_dir)
     bm25 = PageBM25(DATA_DIR / "pages.jsonl")
     stats = predict(

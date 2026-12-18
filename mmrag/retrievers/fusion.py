@@ -38,17 +38,23 @@ def save_scores(path, rows, meta=""):
     """Write a score dump; ``rows`` holds (question_id, doc_id, page_ids,
     scores) per question, page_ids ascending."""
     path = Path(path)
+
     if path.exists():
         raise FileExistsError(f"Файл уже существует: {path}")
+
     question_ids, doc_ids, pages, scores = [], [], [], []
+
     for qid, doc_id, page_ids, values in rows:
         page_ids = np.asarray(page_ids, dtype=np.int64)
+
         if np.any(np.diff(page_ids) <= 0) or len(page_ids) != len(values):
             raise ValueError(f"{qid}: page_ids должны возрастать")
+
         question_ids.append(qid)
         doc_ids.append(doc_id)
         pages.append(page_ids)
         scores.append(np.asarray(values, dtype=np.float64))
+
     lengths = [len(p) for p in pages]
     path.parent.mkdir(exist_ok=True, parents=True)
     np.savez(
@@ -86,10 +92,12 @@ def order(page_ids, scores):
 def dump(leg, split, output, model_dir=None, index=None):
     questions = list(read_jsonl(DATA_DIR / f"{split}.jsonl"))
     rows = []
+
     if leg == "bm25":
         from .hybrid import PageBM25
 
         bm25 = PageBM25(DATA_DIR / "pages.jsonl")
+
         for q in questions:
             rows.append(
                 (
@@ -98,6 +106,7 @@ def dump(leg, split, output, model_dir=None, index=None):
                     *bm25.score(q["doc_id"], q["question"]),
                 )
             )
+
         meta = "hybrid.PageBM25 (BM25Okapi defaults, corpus-wide IDF)"
     elif leg == "dense":
         from .baseline import Encoder
@@ -106,6 +115,7 @@ def dump(leg, split, output, model_dir=None, index=None):
         encoder = Encoder(model_dir)
         index = index or RUNS_DIR / "chunked-index.npz"
         loaded = load_index(index)
+
         for q in questions:
             rows.append(
                 (
@@ -114,6 +124,7 @@ def dump(leg, split, output, model_dir=None, index=None):
                     *score_question(encoder, loaded, q, 2),
                 )
             )
+
         meta = f"chunked dense, top_k=2, index {Path(index).name}"
     else:
         from . import visual
@@ -121,6 +132,7 @@ def dump(leg, split, output, model_dir=None, index=None):
         encoder = visual.Encoder(model_dir)
         index = index or RUNS_DIR / "visual-index.npz"
         loaded = visual.load_index(index, encoder.device)
+
         for q in questions:
             rows.append(
                 (
@@ -129,15 +141,19 @@ def dump(leg, split, output, model_dir=None, index=None):
                     *visual.score_question(encoder, loaded, q),
                 )
             )
+
         meta = f"visual ColModernVBERT MaxSim, index {Path(index).name}"
+
     save_scores(output, rows, meta)
 
 
 def page_block_types(pages=DATA_DIR / "pages.jsonl"):
     """(doc_id, page_id) -> set of block types on the page."""
     types = defaultdict(set)
+
     for r in read_jsonl(pages):
         types[r["doc_id"], r["page_id"]] |= {b["type"] for b in r["blocks"]}
+
     return types
 
 
@@ -145,7 +161,9 @@ def counting_types(question):
     """Block types a counting question asks about; empty if it is not one."""
     if not HOW_MANY.search(question):
         return set()
+
     words = {w.lower() for w in TYPE_WORD.findall(question)}
+
     return {"table" if w.startswith("table") else "image" for w in words}
 
 
@@ -153,7 +171,9 @@ def apply_prior(ranked, doc_id, wanted, block_types):
     """Stable partition: pages with a wanted block type first."""
     if not wanted:
         return ranked
+
     has = np.array([bool(block_types[doc_id, int(p)] & wanted) for p in ranked])
+
     return np.concatenate([ranked[has], ranked[~has]])
 
 
@@ -161,40 +181,51 @@ def slot(image_ranked, text_ranked, reserved=4):
     """Image top ``reserved``, then the text leg's best page not among them."""
     head = list(image_ranked[:reserved])
     rest = [p for p in text_ranked if p not in head][:1]
+
     return np.array(head + rest)
 
 
 def fuse(variant, question, image, bm25=None, dense=None, block_types=None):
     """Top-5 page ids of one question; legs are (page_ids, scores)."""
     page_ids, image_scores = image
+
     for leg in (bm25, dense):
         if leg is not None and not np.array_equal(leg[0], page_ids):
             raise ValueError(f"Страницы дампов расходятся: {question}")
+
     image_ranked = order(page_ids, image_scores)
+
     if variant in ("prior", "slot-prior"):
         wanted = counting_types(question["question"])
         image_ranked = apply_prior(
             image_ranked, question["doc_id"], wanted, block_types
         )
+
     if variant in ("image", "prior"):
         return image_ranked[:5]
+
     if variant == "bm25":
         return order(page_ids, bm25[1])[:5]
+
     if variant in ("rrf60", "rrf5"):
         k = int(variant[3:])
         return order(page_ids, rrf(page_ids, [image_scores, bm25[1]], k))[:5]
+
     if variant == "slot-hybrid":
         text = rrf(page_ids, [dense[1], bm25[1]], 60)
     else:
         text = bm25[1]
+
     return slot(image_ranked, order(page_ids, text))
 
 
 def zscore(scores):
     """Per-question standardisation; constant scores map to zeros."""
     std = scores.std()
+
     if std == 0:
         return np.zeros_like(scores)
+
     return (scores - scores.mean()) / std
 
 
@@ -202,33 +233,45 @@ def fuse_ensemble(variant, question, image, image2, bm25=None):
     """Top-5 page ids of one question from two image legs (and BM25 for
     the ``-slot`` variants); legs are (page_ids, scores)."""
     page_ids = image[0]
+
     for leg in (image2, bm25):
         if leg is not None and not np.array_equal(leg[0], page_ids):
             raise ValueError(f"Страницы дампов расходятся: {question}")
+
     if variant.startswith("ens-rrf60"):
         fused = rrf(page_ids, [image[1], image2[1]], 60)
     else:
         fused = zscore(image[1]) + zscore(image2[1])
+
     ranked = order(page_ids, fused)
+
     if variant.endswith("-slot"):
         return slot(ranked, order(page_ids, bm25[1]))
+
     return ranked[:5]
 
 
 def run_ensemble(variant, split, image, image2, bm25, output):
     output = Path(output)
+
     if output.exists():
         raise FileExistsError(f"Файл уже существует: {output}")
+
     questions = list(read_jsonl(DATA_DIR / f"{split}.jsonl"))
     legs = {"image": load_scores(image), "image2": load_scores(image2)}
+
     if variant.endswith("-slot"):
         legs["bm25"] = load_scores(bm25)
+
     predictions = []
+
     for q in questions:
         qid = q["question_id"]
+
         for name, scores in legs.items():
             if qid not in scores or scores[qid][0] != q["doc_id"]:
                 raise ValueError(f"{name}: нет оценок для {qid}")
+
         top = fuse_ensemble(
             variant,
             q,
@@ -239,27 +282,37 @@ def run_ensemble(variant, split, image, image2, bm25, output):
         predictions.append(
             {"question_id": qid, "page_ids": [int(p) for p in top]}
         )
+
     write_jsonl(output, predictions)
+
     return {"variant": variant, "split": split, "output": str(output)}
 
 
 def run(variant, split, image, bm25, dense, output):
     output = Path(output)
+
     if output.exists():
         raise FileExistsError(f"Файл уже существует: {output}")
+
     questions = list(read_jsonl(DATA_DIR / f"{split}.jsonl"))
     legs = {"image": load_scores(image)}
+
     if variant not in ("image", "prior"):
         legs["bm25"] = load_scores(bm25)
+
     if variant == "slot-hybrid":
         legs["dense"] = load_scores(dense)
+
     block_types = page_block_types() if "prior" in variant else None
     predictions, fired = [], []
+
     for q in questions:
         qid = q["question_id"]
+
         for name, scores in legs.items():
             if qid not in scores or scores[qid][0] != q["doc_id"]:
                 raise ValueError(f"{name}: нет оценок для {qid}")
+
         top = fuse(
             variant,
             q,
@@ -268,12 +321,16 @@ def run(variant, split, image, bm25, dense, output):
             legs["dense"][qid][1:] if "dense" in legs else None,
             block_types,
         )
+
         if block_types is not None and counting_types(q["question"]):
             fired.append(qid)
+
         predictions.append(
             {"question_id": qid, "page_ids": [int(p) for p in top]}
         )
+
     write_jsonl(output, predictions)
+
     return {
         "variant": variant,
         "split": split,
@@ -293,6 +350,7 @@ def main():
     d.add_argument("--model-dir", type=Path)
     d.add_argument("--index", type=Path)
     d.add_argument("--output", type=Path)
+
     r = sub.add_parser("run", help="write one fusion variant's top-5 run")
     r.add_argument("variant", choices=VARIANTS + ENSEMBLE_VARIANTS)
     r.add_argument("--split", choices=["dev", "test"], default="dev")
@@ -306,8 +364,10 @@ def main():
         "--tag", help="inserted into the default output name, e.g. colqwen2"
     )
     r.add_argument("--output", type=Path)
+
     args = parser.parse_args()
     split = args.split
+
     if args.action == "dump":
         dump(
             args.leg,
@@ -317,7 +377,9 @@ def main():
             args.index,
         )
         return
+
     name = "-".join(filter(None, ["fusion", args.tag, args.variant, split]))
+
     if args.variant in ENSEMBLE_VARIANTS:
         if args.image2 is None:
             parser.error(f"{args.variant} требует --image2")
@@ -335,6 +397,7 @@ def main():
             )
         )
         return
+
     print(
         json.dumps(
             run(

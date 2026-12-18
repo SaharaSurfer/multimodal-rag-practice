@@ -38,17 +38,24 @@ def page_catalog(path=DATA_DIR / "pages.jsonl"):
 
 def validate(questions, predictions, catalog):
     expected = {q["question_id"]: q["doc_id"] for q in questions}
+
     if not expected or len(expected) != len(questions):
         raise ValueError("Пустая выборка или повтор question_id в задании")
+
     result = {}
+
     for row in predictions:
         if set(row) != {"question_id", "page_ids"}:
             raise ValueError("Ожидаются поля question_id и page_ids")
+
         key, ids = row["question_id"], row["page_ids"]
+
         if not isinstance(key, str) or key not in expected or key in result:
             raise ValueError(f"Неизвестный или повторный question_id: {key}")
+
         allowed = catalog[expected[key]]
         k = min(5, len(allowed))
+
         if (
             not isinstance(ids, list)
             or len(ids) != k
@@ -59,7 +66,10 @@ def validate(questions, predictions, catalog):
             raise ValueError(
                 f"{key}: нужно {k} разных целых page_id из {expected[key]}"
             )
+
         result[key] = ids
+
     if missing := expected.keys() - result.keys():
         raise ValueError(f"Нет предсказаний для {sorted(missing)}")
+
     return result
