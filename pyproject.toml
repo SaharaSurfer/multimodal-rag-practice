@@ -5,7 +5,7 @@ authors = [
     {name = "SaharaSurfer",email = "topbo3abp@gmail.com"}
 ]
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.12,<3.14"
 dependencies = [
     "notebook (>=7.7.0,<8.0.0)",
     "python-dotenv (>=1.2.4,<2.0.0)",
@@ -14,7 +14,9 @@ dependencies = [
     "numpy (>=2.5.5,<3.0.0)",
     "torch (>=2.15.0,<3.0.0)",
     "transformers (>=5.27.1,<6.0.0)",
-    "rank-bm25 (>=0.2.2,<0.3.0)"
+    "rank-bm25 (>=0.2.2,<0.3.0)",
+    "torchvision (>=0.29.2,<0.30.0)",
+    "accelerate (>=1.16.0,<2.0.0)"
 ]
 
 [tool.poetry]
