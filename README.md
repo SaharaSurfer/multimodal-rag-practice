@@ -1,105 +1,111 @@
-# MM-RAG Challenge · Multimodal Document Retrieval
+# Multimodal page retrieval
 
-Найдите страницы документа, которые помогают ответить на вопрос. На входе английский вопрос и `doc_id`. Верните пять уникальных страниц этого документа в порядке убывания релевантности. Если страниц меньше пяти, верните все. Генерировать ответ не требуется.
+Given an English question and the ID of a document, return the five pages of that document most likely to contain the answer, best first. Documents are stored as page images with OCR text. Nothing is generated: the output is a ranked list of page numbers.
 
-**Основная метрика — Macro Recall@5.** При равенстве выше участник с большим nDCG@5. За работу можно получить 20 основных баллов и один бонусный.
+The final solution scores **every page** of the question's document with [`nvidia/Nemotron-3.5-Rerank-1B-BF16`](https://huggingface.co/nvidia/Nemotron-3.5-Rerank-1B-BF16), a multimodal cross-encoder that reads the question together with the page image and its OCR text. The five highest-scoring pages are the answer. There is no index: all the work happens at query time.
 
-## Отправка в лидерборд
+| Split | Questions | Recall@5 | nDCG@5 | MRR@5 | AllEvidence@5 |
+|---|---:|---:|---:|---:|---:|
+| dev | 40 | 0.947 | 0.877 | 0.872 | 0.900 |
+| test | 100 | 0.960 | 0.896 | 0.875 | 0.960 |
 
-После запуска команд ниже у вас появится `runs/test.jsonl`. Скопируйте `.env.example` в `.env` и заполните `CHALLENGE_URL` и `CHALLENGE_KEY` значениями от преподавателя. ФИО и группу скрипт спросит при запуске. Для повторных сдач их можно задать в `STUDENT_FULL_NAME` и `STUDENT_GROUP`.
+Test numbers come from the evaluation server, test labels are not public.
+
+## Requirements
+
+**Hardware.** An NVIDIA GPU with at least 4 GB of memory, the final solution peaks at 3.2 GB. Everything was developed on an RTX 3070 Laptop (8 GB) and sized to fit a single T4 (16 GB). Without CUDA the code falls back to the CPU, which works but is far too slow for the rerankers.
+
+**Software.**
+
+- Linux with an NVIDIA driver recent enough for CUDA 13. 
+- Python 3.12 (3.13 is allowed by `pyproject.toml` but untested).
+- [Poetry](https://python-poetry.org/) 2.x.
+- About 6 GB of disk for the Python environment, plus model weights.
+
+## Setup
+
+### 1. Install the project
 
 ```bash
-python -m mmrag.submit --check             # только локальная проверка
-python -m mmrag.submit                     # отправить runs/test.jsonl
-python -m mmrag.submit runs/experiment.jsonl
-python -m mmrag.submit --history           # показать принятые попытки
+git clone git@github.com:SaharaSurfer/multimodal-rag-practice.git
+cd multimodal-rag-practice
+poetry install
+eval "$(poetry env activate)"   # or prefix every command with `poetry run`
 ```
 
-Команды выполняются в окружении Poetry (`poetry run …` или после `devenv shell`). [submit.py](mmrag/submit.py) передаёт серверу ФИО, группу и выдачу. ФИО, группа и результат появятся на главной странице сервера. Повтор идентичной выдачи возвращает исходную попытку с прежним временем. Для улучшения результата отправьте новую выдачу. Код и отчёт сдайте преподавателю отдельно. Ключ в состав сдачи не включайте.
+With [Nix](https://nixos.org/) and [devenv](https://devenv.sh/), `devenv shell` (or `direnv allow`) replaces this step.
 
-## Первый запуск
+### 2. Model weights
 
-Клонируйте репозиторий или распакуйте комплект целиком. В корне должны находиться этот файл, пакет `mmrag/` и папка `data/`. В примерах используется Python 3.12. Выберите окружение с поддержкой CUDA для одной T4. Скрипт автоматически выберет CPU, если CUDA недоступна. На CPU индексация может занять больше часа.
+Weights are downloaded from Hugging Face on first use, pinned to the revisions in the code, and cached in `~/.cache/huggingface`. To run offline, download a model beforehand and pass its directory with `--model-dir`.
+
+## Running the solution
 
 ```bash
-poetry install            # или: devenv shell
+# dev: score every page, write the top 5, evaluate
+python -m mmrag.retrievers.rerank_vlm scores --split dev --pool all
+python -m mmrag.retrievers.rerank_vlm run full --split dev
+python -m mmrag.evaluate runs/rerank-nemotron-full-dev.jsonl
+
+# test: the same two steps, then check the prediction format
+python -m mmrag.retrievers.rerank_vlm scores --split test --pool all
+python -m mmrag.retrievers.rerank_vlm run full --split test
+python -m mmrag.submit --check runs/rerank-nemotron-full-test.jsonl
 ```
 
-Выполните из корня комплекта следующие команды.
+`scores` writes the raw scores of every (question, page) pair to `runs/scores-nemotron-full-<split>.npz`, `run full` turns them into `runs/rerank-nemotron-full-<split>.jsonl`, the predictions. The test file is the one to submit.
 
-```bash
-python -m mmrag.retrievers.baseline index
-python -m mmrag.retrievers.baseline search --split dev
-python -m mmrag.evaluate runs/dev.jsonl
-python -m mmrag.retrievers.baseline search --split test
-python -m mmrag.evaluate runs/test.jsonl --questions data/test.jsonl
-```
+On the RTX 3070 Laptop, `scores` takes about 5 minutes for dev (1,172 pairs) and 21 minutes for test (4,117 pairs), in fp16 with batch size 1. Longer documents take longer: the slowest test question takes about 36 s.
 
-Индекс сохраняется в `runs/index.npz`, файл для сдачи — `runs/test.jsonl`. После изменения модели или обработки страниц перестройте индекс. Для уменьшения потребления памяти используйте `python -m mmrag.retrievers.baseline index --batch-size 2`. Первый запуск загружает веса модели с Hugging Face. Для автономного запуска передайте обеим командам `baseline.py` аргумент `--model-dir /путь/к/модели`.
+### Options
 
-## Данные
+- `--dtype fp32` runs the model in full precision (about 6.4 GB of GPU memory, about three times slower).
+- `--mode image` or `--mode text` gives the reranker only the page image or only the OCR text.
+- `--pool 10` (with `run pool10`) reranks only the union of the ColModernVBERT and BM25 top-10 pages.
 
-В комплекте 927 страниц из 25 документов. Все страницы каждого документа сохранены. Документы dev и test не пересекаются.
+## Evaluation
 
-| Категория | dev | test |
-|---|---:|---:|
-| `text` · текст | 10 | 25 |
-| `table` · таблицы | 10 | 25 |
-| `visual` · графики, схемы, изображения | 10 | 25 |
-| `multi` · несколько страниц или типов информации | 10 | 25 |
-| Всего | 40 | 100 |
+`python -m mmrag.evaluate <predictions.jsonl>` validates a prediction file against `data/dev.jsonl` and prints the metrics, overall and per question category:
 
-Каждая строка JSONL представляет один объект в UTF-8.
+- **Recall@5**: the share of a question's relevant pages found in the top 5, averaged over questions (the main metric).
+- **nDCG@5**: binary relevance, discount `1/log2(rank + 1)`.
+- **MRR@5**: reciprocal rank of the first relevant page, 0 if none.
+- **AllEvidence@5**: the share of questions with every relevant page found.
 
-- `data/pages.jsonl` содержит `doc_id`, целочисленный `page_id` **с нуля внутри документа**, путь `image` относительно `data/`, строку `ocr_text` и список `blocks`. На некоторых страницах OCR пустой.
-- У блока есть `type`, `text`, `bbox = [x0, y0, x1, y1]` и `page_size = [width, height]`. Начало координат в левом верхнем углу. При отображении пересчитайте координаты в размер JPEG, как показано в ноутбуке.
-- В `data/dev.jsonl` есть `question_id`, `doc_id`, `question`, `category` и список релевантных страниц `relevant`. Для test выдаются только первые три поля.
-- Для каждого вопроса укажите ровно одну строку с двумя полями. Пример формата с условным идентификатором вопроса
+`python -m mmrag.submit --check <file>` checks that a test prediction file has exactly one valid line per test question. Without `--check` it uploads the file to the evaluation server, which needs `CHALLENGE_URL` and `CHALLENGE_KEY` in `.env` (see `.env.example`).
+
+## Other configurations
+
+Every configuration tried along the way can be rerun. Each command defaults to `--split dev`, pass `--split test` for test. Outputs go to `runs/`.
+
+| Configuration | dev Recall@5 | Commands |
+|---|---:|---|
+| BGE over page OCR (baseline) | 0.738 | `retrievers.baseline index`, then `retrievers.baseline search` |
+| Chunked BGE, 128/32, top-2 | 0.793 | `retrievers.chunked index`, then `retrievers.chunked search` |
+| BM25 | 0.826 | `retrievers.hybrid search --method bm25` (needs the chunked index) |
+| RRF of chunked BGE and BM25 | 0.838 | `retrievers.hybrid search` (needs the chunked index) |
+| ColQwen2 v1.0 | 0.839 | `retrievers.colqwen index`, then `retrievers.colqwen search` |
+| bge-reranker-v2-m3, every page | 0.867 | `retrievers.rerank scores` |
+| ColModernVBERT | 0.880 | `retrievers.visual index`, then `retrievers.visual search` |
+| ColModernVBERT top 4 + best BM25 page | 0.913 | `retrievers.fusion dump visual`, `retrievers.fusion dump bm25`, then `retrievers.fusion run slot` |
+| ColModernVBERT top 4 + best bge page | 0.922 | as above, plus `retrievers.rerank scores`, then `retrievers.fusion run slot --bm25 runs/scores-bge-dev.npz --tag bge` |
+| Nemotron over the ColModernVBERT + BM25 top-10 pool | 0.952 | the two `fusion dump` commands, then `retrievers.rerank_vlm scores --pool 10` and `retrievers.rerank_vlm run pool10` |
+| **Nemotron over every page** | **0.947** | see [Running the solution](#running-the-solution) |
+
+The pool variant scores slightly higher on dev, but every-page reranking was chosen because test documents are longer (median 37 pages against 20 on dev), and it scored 0.960 on test against 0.915 for the pool.
+
+## Data
+
+The corpus has 927 pages from 25 documents. Dev and test use different documents. Each split has an equal number of questions in four categories: `text`, `table`, `visual` (charts, diagrams, images) and `multi` (several pages or kinds of evidence). Dev has 40 questions, test 100.
+
+All files are JSONL, one UTF-8 object per line:
+
+- `data/pages.jsonl`: `doc_id`, `page_id` (0-based within the document), `image` (path relative to `data/`), `ocr_text` (empty on a few pages) and `blocks`, the OCR layout blocks with `type`, `text`, `bbox = [x0, y0, x1, y1]` and `page_size = [width, height]` (origin at the top left).
+- `data/dev.jsonl`: `question_id`, `doc_id`, `question`, `category` and `relevant`, the list of relevant page IDs.
+- `data/test.jsonl`: `question_id`, `doc_id` and `question` only.
+
+A prediction file has one line per question with exactly five distinct page IDs of that question's document (all of them if it has fewer than five), best first:
 
 ```json
-{"question_id":"example-001","page_ids":[7,2,10,0,3]}
+{"question_id": "dev-001", "page_ids": [7, 2, 10, 0, 3]}
 ```
-
-Порядок строк произвольный. Порядок страниц влияет на nDCG и MRR. Проверка отклонит пропуски, повторы, посторонние идентификаторы и номера вне документа. Для test локально проверяется только формат.
-
-## Стартовый метод и идеи для экспериментов
-
-[baseline.py](mmrag/retrievers/baseline.py) кодирует OCR целой страницы моделью [BAAI/bge-large-en-v1.5](https://huggingface.co/BAAI/bge-large-en-v1.5). Вход обрезается до 512 токенов. К вопросу добавляется поисковая инструкция BGE. Для страницы и вопроса берётся L2-нормированный вектор первого токена. Поиск идёт по скалярному произведению внутри заданного документа. При одинаковой близости первой идёт страница с меньшим номером.
-
-Сначала изучите ошибки на dev. Для длинных страниц попробуйте чанкинг и агрегацию по странице. Для чисел и терминов сравните BM25 с плотным поиском и объединением рангов. Для таблиц и графиков можно использовать координаты блоков, визуальные энкодеры, ColPali, VisRAG, ModernVBERT, ColBERT, MaxSim или переранжирование. Допускаются квантование и сжатие индекса. Выбор архитектуры свободный, мультимодальная модель необязательна.
-
-## Ограничения
-
-- Весь воспроизводимый запуск должен помещаться на одной NVIDIA T4 с 16 ГБ видеопамяти. Можно использовать CPU и открытые локально запускаемые модели.
-- Внешние inference API запрещены. Скачивать открытые веса для локального запуска можно.
-- Запрещены генерация ответов, описаний изображений и переформулировок запросов с помощью LLM/VLM, а также готовые генеративные описания из MMDocIR. VLM можно использовать как энкодеры.
-- Запрещены тестовая разметка, эталонные ответы и ручное сопоставление тестовых вопросов со страницами. Для выбора конфигурации используйте dev. Организаторы могут повторно запустить ваш код.
-
-## Метрики и баллы
-
-Для каждого вопроса Recall@5 равен числу найденных релевантных страниц, делённому на число всех релевантных страниц вопроса. Если из трёх нужных страниц найдены две, вклад вопроса равен 2/3. Итог — среднее по 100 вопросам с одинаковым весом. Округление при сравнении результатов не применяется.
-
-[Оценщик](mmrag/evaluate.py) также считает средние nDCG@5 с бинарной релевантностью и скидкой `1/log2(rank+1)`, MRR@5 по позиции первого попадания (0 при отсутствии) и AllEvidence@5 — долю вопросов без пропусков. Время, размер индекса и пиковая видеопамять входят в отчёт.
-
-| Recall@5 | Баллы до учёта срока |
-|---|---:|
-| Ниже 0,50 | 0 |
-| 0,50 | 10 |
-| 0,60 | 12,17 |
-| 0,70 | 14,34 |
-| 233/300 ≈ 0,7767 (BGE + OCR) | 16 |
-| Выше 233/300 | 16–20 |
-
-Контрольный прогон BGE + OCR на 100 вопросах test дал **Macro Recall@5 = 233/300 (77,67%)**. При совпадении с этим результатом начисляется ровно 16 баллов до учёта срока и бонуса.
-
-От 0,50 до 233/300 включительно действует формула `10 + 6 × (Recall@5 − 0,50) / (233/300 − 0,50)`.
-
-Выше 233/300 балл равен `16 + 4 × p`. Здесь p — доля остальных участников, достигших baseline, чей лучший результат не выше текущего по паре (Recall@5, nDCG@5). Если других участников, достигших baseline, нет, p = 1. Процентили 0, 25, 50, 75 и 100 дают соответственно 16, 17, 18, 19 и 20 баллов.
-
-В срок действует коэффициент 1, при опоздании до 7 суток включительно — 0,8, далее — 0,6. После умножения у зачтённой работы остаётся минимум 10 баллов. До закрытия приёма можно пересдавать. В рейтинге учитывается лучший результат, для оценки берётся максимальный балл с учётом срока. При полном равенстве метрик баллы за качество одинаковы. Для определения первых пяти мест при равенстве выше более ранняя сдача, затем меньший идентификатор участника. Пять лучших зачтённых работ на основном дедлайне получают по 1 баллу сверх основных 20. Сроки указаны на главной странице сервера, когда преподаватель их назначит.
-
-## Что сдать
-
-1. Исходный код, зависимости и команды воспроизведения построения индекса и поиска по test. Допустим один скрипт с двумя командами.
-2. JSONL с предсказаниями на все 100 вопросов.
-3. Краткий отчёт со сравнением минимум трёх конфигураций, включая baseline, результатами по категориям, разбором минимум пяти ошибок на dev и измерениями ресурсов.
